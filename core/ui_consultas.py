@@ -33,7 +33,8 @@ def renderizar_modulo_consultas(doc_store: dict):
                     "Término:",
                     value=st.session_state.get("duckdb_active_term", ""),
                     label_visibility="collapsed",
-                    key="duckdb_search_input"
+                    key="duckdb_search_input",
+                    placeholder="Buscar servidor, IP, componente o término en documentos..."
                 )
             with col_dbtn:
                 sub_duckdb = st.form_submit_button("Buscar", type="primary", width="stretch")
@@ -47,10 +48,10 @@ def renderizar_modulo_consultas(doc_store: dict):
             st.markdown("""
             <div class="empty-state-container empty-state-accent">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:8px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <div class="empty-state-console-icon">&gt;_ Buscador</div>
-                <div class="empty-state-title">Búsqueda de documentos</div>
-                <div class="empty-state-subtitle">Escribe un término para buscar entre tus documentos técnicos.</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">Ejemplos: BALANCER001, 10.24.0.125, JWT, Failover, SN-8842-A</div>
+                <div class="empty-state-console-icon">&gt;_ Buscador CMDB y Documentos</div>
+                <div class="empty-state-title">Búsqueda Técnica Unificada</div>
+                <div class="empty-state-subtitle">Búsqueda directa en memoria RAM sobre inventario de servidores y documentación técnica.</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">Ejemplos: BALANCER001, 10.24.0.125, JWT, Failover, SN-8842-A, DRP</div>
             </div>""", unsafe_allow_html=True)
         else:
             t0_d = time.perf_counter()
@@ -124,7 +125,8 @@ def renderizar_modulo_consultas(doc_store: dict):
             with col_cin:
                 query_asistente_in = st.text_input(
                     "Consulta:",
-                    label_visibility="collapsed"
+                    label_visibility="collapsed",
+                    placeholder="Escribe tu consulta técnica (procedimientos, documentación, inventario)..."
                 )
             with col_cbtn:
                 sub_asistente = st.form_submit_button("Consultar Asistente", type="primary", width="stretch")
@@ -145,10 +147,10 @@ def renderizar_modulo_consultas(doc_store: dict):
             st.markdown("""
             <div class="empty-state-container empty-state-accent">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:8px;"><path d="M12 18h.01M16 18h.01M12 22h.01M12 16h.01M9 14c-1.5-1-2.5-2.5-2.5-4.5c0-2.2 1.4-4.2 3.5-5 0 0 0-1 0-1l1.5-1l1.5 1c0 0 0 1 0 1c2.1 0.8 3.5 2.8 3.5 5c0 2-1 3.5-2.5 4.5zM21 12a9 9 0 1 1-18 0a9 9 0 0 1 18 0z"/></svg>
-                <div class="empty-state-console-icon">Pregunta a Gemini :1</div>
-                <div class="empty-state-title">Asistente de Operaciones</div>
-                <div class="empty-state-subtitle">Haz preguntas sobre tu infraestructura y documentos.</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">Ejemplos: ¿Cuál es el estado de BALANCER001?, ¿Qué documentos hay sobre DRP?, ¿Cuándo fue el último parchado?</div>
+                <div class="empty-state-console-icon">&gt;_ Asistente Técnico</div>
+                <div class="empty-state-title">Asistente Técnico de Infraestructura</div>
+                <div class="empty-state-subtitle">Consultas operativas directas basadas en documentación técnica e inventario CMDB.</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">Ejemplos: Procedimiento de failover en balanceadores, IP y estado de BALANCER001, Pasos de restauración DRP, Configuración de tokens JWT</div>
             </div>""", unsafe_allow_html=True)
         else:
             col_rt, col_rb = st.columns([4, 1])

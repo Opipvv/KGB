@@ -272,10 +272,17 @@ def extraer_fragmento_relevante(content: str, query: str, max_chars: int = 900) 
 
 
 def construir_contexto_rag(prompt_usuario: str, df_srv: pd.DataFrame, doc_matches: list) -> str:
-    """Compila la evidencia técnica recuperada de DuckDB y de la base documental para inyección en Gemini."""
+    """Compila la evidencia técnica recuperada de la base documental y DuckDB para inyección en Gemini."""
     secciones = []
+    if doc_matches:
+        lineas_docs = ["### DOCUMENTACIÓN TÉCNICA:"]
+        for doc_name, content, score in doc_matches[:4]:
+            frag = extraer_fragmento_relevante(content, prompt_usuario, max_chars=800)
+            lineas_docs.append(f"**Documento [{doc_name}] (Relevancia {score} pts):**\n{frag}\n")
+        secciones.append("\n".join(lineas_docs))
+
     if df_srv is not None and not df_srv.empty:
-        lineas = ["### INVENTARIO Y MANTENIMIENTOS:"]
+        lineas = ["### INVENTARIO CMDB Y MANTENIMIENTOS:"]
         for _, row in df_srv.head(4).iterrows():
             lineas.append(
                 f"- Servidor: {row.get('servidor_id', '-')} | IP: {row.get('ip', '-')} | VM: {row.get('vcloud_vm', '-')} | "
@@ -284,13 +291,6 @@ def construir_contexto_rag(prompt_usuario: str, df_srv: pd.DataFrame, doc_matche
                 f"Técnico: {row.get('tecnico', '-')} | Nagios: {row.get('nagios_check', '-')} | Detalle: {row.get('descripcion', '-')}"
             )
         secciones.append("\n".join(lineas))
-
-    if doc_matches:
-        lineas_docs = ["### DOCUMENTOS:"]
-        for doc_name, content, score in doc_matches[:3]:
-            frag = extraer_fragmento_relevante(content, prompt_usuario, max_chars=600)
-            lineas_docs.append(f"**Documento [{doc_name}] (Score {score} pts):**\n{frag}\n")
-        secciones.append("\n".join(lineas_docs))
 
     return "\n\n".join(secciones) or "No hay información disponible."
 
@@ -326,19 +326,28 @@ def consultar_gemini_rag(prompt_usuario: str, contexto_rag: str, api_key: str) -
 
         client = _obtener_cliente_gemini(api_key.strip())
         instruccion = (
-            "Eres el asistente de esta consola de operaciones. Ayudas a quien usa la aplicación.\n"
-            "Reglas:\n"
-            "1. Sin emojis ni iconos visuales.\n"
-            "2. Usa un lenguaje claro, simple y cercano. Evita tecnicismos innecesarios.\n"
-            "3. Responde solo con la informacion que aparece en el contexto. Si un dato no esta ahi, dilo con claridad.\n"
-            "4. Usa tablas o listas de pasos cuando ayude a explicar mejor."
+            "Eres el asistente técnico de la consola de operaciones e infraestructura.\n"
+            "Tu usuario objetivo es un profesional de TI promedio (soporte, infraestructura y operaciones).\n"
+            "Tu enfoque principal es la documentación técnica y la resolución operativa directa.\n"
+            "\n"
+            "Directrices obligatorias:\n"
+            "1. Prohibido el uso de emojis, iconos visuales o adornos gráficos.\n"
+            "2. Prohibido el término 'AIOps'. Utilizar siempre 'Operaciones' o 'Infraestructura'.\n"
+            "3. Estilo utilitario y directo: no incluyas saludos, introducciones de cortesía ni despedidas. Ve directo al contenido técnico útil.\n"
+            "4. Enfocado en documentación: prioriza procedimientos, configuraciones, parámetros, rutas y comandos presentes en los documentos técnicos e inventario.\n"
+            "5. Fidelidad al contexto: responde exclusivamente con la información del contexto provisto. Si un dato o documento no contiene lo solicitado, dilo de forma breve y exacta ('No consta en la documentación provista').\n"
+            "6. Estructura de alta densidad informativa: usa tablas para parámetros/estados, listas numeradas para secuencias de pasos y bloques de código para comandos o fragmentos de configuración."
         )
 
-        prompt_full = f"PREGUNTA:\n{prompt_usuario}\n\nINFORMACION DISPONIBLE (inventario y documentos):\n{contexto_rag}\n\nResponde basándote en la información disponible."
+        prompt_full = (
+            f"CONSULTA DEL TÉCNICO DE TI:\n{prompt_usuario}\n\n"
+            f"INFORMACIÓN TÉCNICA DISPONIBLE (DOCUMENTACIÓN E INVENTARIO):\n{contexto_rag}\n\n"
+            f"Instrucción: Genera una respuesta técnica utilitaria, directa y relevante para el técnico de TI basada estrictamente en la información disponible."
+        )
         config = types.GenerateContentConfig(
             system_instruction=instruccion,
             temperature=0.2,
-            max_output_tokens=600,
+            max_output_tokens=700,
         )
 
         ultimo_error = ""
@@ -401,6 +410,20 @@ def generar_respuesta_asistente_local(prompt_usuario: str, doc_store: dict, df_s
 </div>"""
         if total > 1:
             html_out += f"\n\n*Hay {total - 1} registro(s) más en el Historial de Mantenimientos.*"
+        if doc_matches:
+            html_out += f"\n\n**Documentación técnica relacionada ({len(doc_matches)}):**\n"
+            for sec_name, sec_content, sec_score in doc_matches[:2]:
+                sec_tags = obtener_tags_documento(sec_name)
+                sec_tag_b = f'<span class="badge-tag" style="margin-left: 6px;">[{html.escape(sec_tags[0])}]</span>' if sec_tags else ""
+                sec_frag = resaltar_terminos_en_html(html.escape(limpiar_encabezados_snippet(extraer_fragmento_relevante(sec_content, prompt_usuario, max_chars=250))), prompt_usuario)
+                sec_b = "[Diagrama]" if sec_name.startswith("DIAGRAMA__") else "[Documento]"
+                html_out += f"""\n<div style="background-color: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px; margin-top: 8px; font-size: 0.85rem;">
+    <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
+        <span><b>{sec_b} {html.escape(normalizar_titulo_display(sec_name))}</b>{sec_tag_b} <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">({html.escape(sec_name)})</span></span>
+        <span class="badge-tag">Puntos: {sec_score}</span>
+    </div>
+    <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">{sec_frag}</div>
+</div>"""
         return html_out
 
     if doc_matches:
@@ -469,10 +492,10 @@ def generar_respuesta_asistente(prompt_usuario: str, doc_store: dict) -> str:
             resultado = f"""<div class="bento-card">
     <div class="search-header-row">
         <div><span class="badge-ok">[OK]</span><span class="search-doc-title" style="margin-left: 8px;">Respuesta Técnica</span></div>
-        <div><span class="badge-tag">Asistente</span></div>
+        <div><span class="badge-tag">Asistente Técnico</span></div>
     </div>
 {html.escape(resp_texto)}
-<div class="search-meta-footer"><span>Respuesta asistida por IA</span><span>Fuentes: {len(df_srv)} inventario + {len(doc_matches)} documentos</span></div>
+<div class="search-meta-footer"><span>Asistente de Infraestructura</span><span>Fuentes: {len(df_srv)} inventario + {len(doc_matches)} documentos</span></div>
 </div>"""
         else:
             resp_local = generar_respuesta_asistente_local(prompt_usuario, doc_store, df_srv, doc_matches)
