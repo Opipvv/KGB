@@ -17,7 +17,7 @@ from core.auditoria import registrar_evento_auditoria
 _BOVEDA_LOCK = threading.Lock()
 
 CLAVES_ESTANDAR_RECOMENDADAS = [
-    "GEMINI_API_KEY", "SAP_ENDPOINT", "SAP_CLIENT_ID", "SAP_CLIENT_SECRET", "NAGIOS_API_TOKEN", "VCLOUD_API_TOKEN"
+    "GEMINI_API_KEY"
 ]
 
 _KDF_SALT = b"kgb-vault-kdf-v1"
