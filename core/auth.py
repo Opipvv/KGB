@@ -1,4 +1,5 @@
 """Modulo de Autenticacion, Sesiones y Control de Acceso Basado en Roles (RBAC)."""
+import logging
 import os
 import json
 import time
@@ -7,6 +8,8 @@ import hashlib
 import secrets
 from typing import Optional, Dict, Any
 import streamlit as st
+
+logger = logging.getLogger("infra_copilot.auth")
 from core.auditoria import registrar_evento_auditoria
 from core.manual import renderizar_manual_lanzamiento
 from core.db import es_postgres_disponible, obtener_usuarios_pg, actualizar_ultimo_login_pg
@@ -43,7 +46,7 @@ def _cargar_intentos_desde_disco() -> Dict[str, list]:
             if isinstance(datos, dict):
                 return datos
         except Exception:
-            pass
+            logger.warning("intentos_fallidos.json corrupto, se ignora y se arranca sin estado de bloqueo.")
     return {}
 
 
@@ -153,8 +156,9 @@ def generar_hash_password(password_plana: str, salt: Optional[str] = None) -> st
 _HASH_DUMMY = generar_hash_password(secrets.token_hex(16))
 
 
-def inicializar_almacen_usuarios() -> Dict[str, Any]:
-    """Carga o inicializa data/users.json con cuentas base seguras."""
+@st.cache_data(show_spinner=False)
+def _cargar_usuarios_por_mtime(mtime: float) -> Dict[str, Any]:
+    """Carga o inicializa data/users.json con cuentas base seguras (cacheado por mtime del archivo)."""
     if os.path.exists(AUTH_USERS_PATH):
         try:
             with open(AUTH_USERS_PATH, "r", encoding="utf-8-sig") as f:
@@ -183,6 +187,16 @@ def inicializar_almacen_usuarios() -> Dict[str, Any]:
     except Exception:
         pass
     return usuarios_base
+
+
+def inicializar_almacen_usuarios() -> Dict[str, Any]:
+    """Carga o inicializa data/users.json con cuentas base seguras.
+
+    La lectura de disco se cachea por mtime: en sesión activa (varios reruns)
+    se evita la lectura y parse de JSON en cada llamada.
+    """
+    mtime = os.path.getmtime(AUTH_USERS_PATH) if os.path.exists(AUTH_USERS_PATH) else 0.0
+    return _cargar_usuarios_por_mtime(mtime)
 
 
 def _verificar_hash(password_plana: str, hash_esperado: Optional[str]) -> bool:

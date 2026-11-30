@@ -166,4 +166,10 @@ def renderizar_seccion_arquitectura():
         st.info("No se encontró el diagrama de arquitectura en `assets/arquitectura/arquitectura.html`.")
         return
     st.caption("Arquitectura de plataforma · versión del repositorio")
-    st.components.v1.html(contenido, height=1120, scrolling=False)
+    # ponytail: st.iframe reemplaza a components.v1.html (deprecated) pero su
+    # firma puede variar entre versiones de Streamlit; se intenta primero y se
+    # cae a la versión previa con altura reducida y scroll habilitado si no existe.
+    try:
+        st.iframe(html=contenido, height=820, scrolling=True)
+    except Exception:
+        st.components.v1.html(contenido, height=820, scrolling=True)

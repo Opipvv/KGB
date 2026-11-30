@@ -79,4 +79,6 @@ def renderizar_modulo_mantenimientos(df_mantenimientos_cache: pd.DataFrame):
                 value="SELECT nivel_arquitectura, count(*) as total_mantenimientos FROM mantenimientos GROUP BY nivel_arquitectura",
             )
             if st.button("Ejecutar"):
-                st.dataframe(ejecutar_consulta_sql(custom_sql), width="stretch")
+                # Poner techo al resultado de SQL arbitrario: sin LIMIT ni
+                # paginación, un SELECT sin WHERE renderizaría toda la tabla.
+                st.dataframe(ejecutar_consulta_sql(custom_sql).head(1000), width="stretch")

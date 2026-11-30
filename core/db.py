@@ -9,6 +9,7 @@ import logging
 from typing import Optional, Dict, Any, List
 from urllib.parse import quote
 import pandas as pd
+import streamlit as st
 
 logger = logging.getLogger("infra_copilot.db")
 
@@ -138,11 +139,15 @@ def ejecutar_escritura(query_sql: str, params: Optional[Dict[str, Any]] = None) 
 # OPERACIONES RBAC / USUARIOS
 # -------------------------------------------------------------
 
+@st.cache_data(show_spinner=False, ttl=60)
 def obtener_usuarios_pg() -> Dict[str, Any]:
     """Recupera el catálogo de usuarios desde PostgreSQL (incluye inactivos).
 
     auth.py decide quién puede entrar; filtrar `activo` aquí ocultaba los
     usuarios desactivados y el fallback local los revivía.
+
+    Cacheado 60 s: evita consultar PG en cada intento de login y en cada
+    re-validación de sesion (_sesion_vigente cada 60 s).
     """
     df = ejecutar_consulta_df("SELECT username, nombre, rol, hash_password, activo FROM usuarios")
     if df.empty:

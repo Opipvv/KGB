@@ -9,6 +9,7 @@ import unicodedata
 from functools import lru_cache
 import duckdb
 import pandas as pd
+import streamlit as st
 from core.configuracion import CSV_PATH
 from core.procesador import enmascarar_data_uris, restaurar_data_uris, normalizar_titulo_display
 from core.vault import obtener_secreto
@@ -35,6 +36,8 @@ def limpiar_cache_consultas():
     global _DUCKDB_LAST_MTIME
     _QUERY_RESPONSE_CACHE.clear()
     _obtener_texto_normalizado.cache_clear()
+    ejecutar_consulta_sql.clear()
+    buscar_servidores_duckdb.clear()
     _DUCKDB_LAST_MTIME = -1.0
 
 
@@ -153,6 +156,7 @@ def _es_sql_solo_lectura(query_sql: str) -> bool:
     return es_consulta_sql_solo_lectura(query_sql)
 
 
+@st.cache_data(show_spinner=False, ttl=60)
 def ejecutar_consulta_sql(query_sql: str) -> pd.DataFrame:
     """Ejecuta una sentencia SQL de solo lectura en memoria sobre mantenimientos."""
     if not _es_sql_solo_lectura(query_sql):
@@ -163,9 +167,14 @@ def ejecutar_consulta_sql(query_sql: str) -> pd.DataFrame:
         return pd.DataFrame({"Error": [str(e)]})
 
 
+@st.cache_data(show_spinner=False, ttl=60)
 def buscar_servidores_duckdb(termino: str) -> pd.DataFrame:
     """Realiza búsqueda estructurada en memoria RAM de servidores en DuckDB."""
-    t_norm = normalizar_texto(termino.strip().replace("'", ""))
+    # Usar el término en minúsculas tal cual para el LIKE: los datos en DuckDB
+    # conservan acentos, así que quitarles acentos al término (normalizar_texto)
+    # rompería coincidencias válidas (ej. "contrasena" vs "contraseña"). La
+    # normalización de acentos para resaltado/fragmento se hace aparte en Python.
+    t_norm = termino.strip().lower().replace("'", "")
     if not t_norm:
         return pd.DataFrame()
 

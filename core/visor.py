@@ -585,18 +585,18 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
         st.markdown(f"""
         <div style="display:flex;align-items:center;gap:8px;padding-top:4px;">
             <span class="badge-ok" style="font-size:0.7rem;padding:2px 8px;font-weight:600;">[Modo Lectura]</span>
-            <span style="font-family:var(--font-serif);font-size:1.2rem;font-weight:600;color:var(--text-primary);">{normalizar_titulo_display(doc_name)}</span>
+            <span style="font-family:var(--font-serif);font-size:1.2rem;font-weight:600;color:var(--text-primary);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;">{normalizar_titulo_display(doc_name)}</span>
             <span class="badge-info" style="font-size:0.68rem;padding:2px 6px;font-weight:500;">v{u_ver}</span>
         </div>
         """, unsafe_allow_html=True)
 
     with col_zt_search:
-        col_search_in, col_search_clear = col_zt_search.columns([5, 1])
+        col_search_in, col_search_clear = col_zt_search.columns([5, 1.5])
         with col_search_in:
             st.session_state.setdefault("zen_search_version", 0)
             zen_search_query = st.text_input("Buscar en documento:", placeholder="Buscar en este documento...", label_visibility="collapsed", key=f"zen_search_in_doc_{st.session_state.zen_search_version}")
         with col_search_clear:
-            if st.button("Limpiar", key="zen_buscar_limpiar", width="stretch", help="Borrar el término de búsqueda y volver al documento completo"):
+            if st.button("Limpiar", key="zen_buscar_limpiar", help="Borrar el término de búsqueda y volver al documento completo"):
                 st.session_state["zen_search_version"] += 1
                 st.rerun()
 
@@ -746,7 +746,7 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
 
         if toc_items:
             with st.container(border=True):
-                st.caption(f"**{len(toc_items)} secciones**:")
+                st.caption(f"**{len(toc_items)} seccion{'es' if len(toc_items) != 1 else 'ón'}**:")
                 opciones_seccion = ["Documento Completo"] + [f"{'—' * (it['nivel'] - 1)} {it['titulo']}" for it in toc_items]
                 seccion_sel = st.selectbox("Saltar a Sección:", opciones_seccion, key=f"zen_section_jump_sel_{doc_name}")
 
