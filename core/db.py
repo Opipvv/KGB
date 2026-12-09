@@ -50,16 +50,10 @@ def obtener_engine():
 
     try:
         from sqlalchemy import create_engine
+        import psycopg  # noqa: F401  driver unico: psycopg3 (psycopg2 esta en mantenimiento)
         engine_url = url
-        try:
-            import psycopg2  # noqa: F401
-        except ImportError:
-            try:
-                import psycopg  # noqa: F401
-                if engine_url.startswith("postgresql://"):
-                    engine_url = engine_url.replace("postgresql://", "postgresql+psycopg://", 1)
-            except ImportError:
-                pass
+        if engine_url.startswith("postgresql://"):
+            engine_url = engine_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
         _ENGINE = create_engine(
             engine_url,
@@ -149,16 +143,18 @@ def obtener_usuarios_pg() -> Dict[str, Any]:
     Cacheado 60 s: evita consultar PG en cada intento de login y en cada
     re-validación de sesion (_sesion_vigente cada 60 s).
     """
-    df = ejecutar_consulta_df("SELECT username, nombre, rol, hash_password, activo FROM usuarios")
+    df = ejecutar_consulta_df("SELECT username, nombre, rol, hash_password, activo, ultimo_login FROM usuarios")
     if df.empty:
         return {}
     usuarios = {}
     for _, row in df.iterrows():
+        ultimo = row["ultimo_login"] if "ultimo_login" in df.columns else None
         usuarios[str(row["username"]).strip().lower()] = {
             "nombre": row["nombre"],
             "rol": row["rol"],
             "hash": row["hash_password"],
-            "activo": bool(row["activo"])
+            "activo": bool(row["activo"]),
+            "ultimo_login": "" if ultimo is None or pd.isna(ultimo) else str(ultimo),
         }
     return usuarios
 
