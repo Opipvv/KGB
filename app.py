@@ -34,6 +34,8 @@ from core.ui_mantenimientos import renderizar_modulo_mantenimientos
 from core.ui_documentos import renderizar_pestana_documentacion
 from core.ui_plantillas import renderizar_pestana_plantillas
 from core.ui_arquitectura import renderizar_seccion_arquitectura, procesar_parametros_arquitectura
+from core.ui_administracion import renderizar_administracion
+from core.estado import iniciar_servicio_estado
 
 
 @st.cache_data(show_spinner=False, ttl=60)
@@ -172,6 +174,7 @@ st.html("""
 """, unsafe_allow_javascript=True)
 _verificar_entorno()
 _aplicar_migraciones_una_vez()
+iniciar_servicio_estado()
 
 # 1.1 Vista Directa del Manual en Nueva Pestaña del Navegador (?view=manual)
 if st.query_params.get("view") == "manual" or st.query_params.get("manual") == "1":
@@ -291,6 +294,9 @@ elif "Documentación" in seccion_activa:
 
 elif "Plantillas" in seccion_activa or "Runbook" in seccion_activa:
     renderizar_pestana_plantillas(st.session_state.doc_store)
+
+elif "Administraci" in seccion_activa:
+    renderizar_administracion()
 
 elif "Zen" in seccion_activa or "Lectura" in seccion_activa:
     doc_zen_def = st.session_state.get("zen_doc_sel") or (sorted(st.session_state.doc_store.keys())[0] if st.session_state.doc_store else None)

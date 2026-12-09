@@ -2,6 +2,7 @@
 import logging
 import os
 import json
+import re
 import time
 import hmac
 import hashlib
@@ -10,9 +11,10 @@ from typing import Optional, Dict, Any
 import streamlit as st
 
 logger = logging.getLogger("infra_copilot.auth")
-from core.auditoria import registrar_evento_auditoria
+from core.accesos import registrar_acceso
 from core.manual import renderizar_manual_lanzamiento
-from core.db import es_postgres_disponible, obtener_usuarios_pg, actualizar_ultimo_login_pg
+from core.db import es_postgres_disponible, obtener_usuarios_pg, actualizar_ultimo_login_pg, ejecutar_escritura
+from core.roles import ROLES_DEFECTO as ROLES_PERMISOS, obtener_roles, permiso_de_rol
 
 from core.configuracion import USERS_PATH as AUTH_USERS_PATH, ES_PRODUCCION, escribir_atomico
 DEFAULT_SALT = "infra_console_security_salt_2026"
@@ -118,20 +120,9 @@ def _obtener_password_maestra(usuario: str) -> str:
     return os.environ.get(clave, "").strip() or sec
 
 
-ROLES_PERMISOS = {
-    "Administrador": {
-        "descripcion": "Acceso total: Consultas al Asistente, Búsqueda DuckDB, Ingesta Batch, Gestión de Bóveda y Auditoría.",
-        "puede_ver_vault": True, "puede_editar_vault": True, "puede_ingestar_archivos": True, "puede_editar_docs": True, "puede_rollback": True, "puede_ejecutar_sql": True, "puede_ver_auditoria": True,
-    },
-    "Operador": {
-        "descripcion": "Acceso técnico: Consultas al Asistente, Búsqueda DuckDB, Ingesta Batch y edición de documentos.",
-        "puede_ver_vault": False, "puede_editar_vault": False, "puede_ingestar_archivos": True, "puede_editar_docs": True, "puede_rollback": False, "puede_ver_auditoria": False,
-    },
-    "Auditor": {
-        "descripcion": "Acceso de auditoría: Búsqueda de documentos, visualización de CMDB y verificación de eventos.",
-        "puede_ver_vault": False, "puede_editar_vault": False, "puede_ingestar_archivos": False, "puede_editar_docs": False, "puede_rollback": False, "puede_ver_auditoria": True,
-    }
-}
+# Matriz rol -> permisos: vive en core/roles.py (editable desde la consola) y se
+# reexporta aquí como el seed de fábrica, que sigue siendo la referencia de docs.
+# (ver check_seams: la descripción del Operador debe reflejar sus permisos)
 
 
 def generar_hash_password(password_plana: str, salt: Optional[str] = None) -> str:
@@ -240,6 +231,179 @@ def _clave_intentos(username: str, origen: str) -> str:
     """Identidad de bloqueo (usuario normalizado + origen). Compartida entre la
     verificación y el login: el aviso de cuenta bloqueada debe apuntar al mismo candado."""
     return f"{username.strip().lower()}|{origen}"
+
+
+# -------------------------------------------------------------
+# GESTIÓN DE USUARIOS (alta, edición, activación) por el administrador
+# -------------------------------------------------------------
+
+_USUARIO_RE = re.compile(r"^[a-z0-9_.-]{3,40}$")
+
+
+def _catalogo_usuarios() -> Dict[str, Any]:
+    """Catálogo vigente: PostgreSQL si está disponible; si no, el almacén local."""
+    if es_postgres_disponible():
+        try:
+            return obtener_usuarios_pg()
+        except Exception:
+            return {}
+    if not ES_PRODUCCION:
+        try:
+            return inicializar_almacen_usuarios()
+        except Exception:
+            return {}
+    return {}
+
+
+def listar_usuarios() -> list:
+    """Usuarios como lista ordenada para la pantalla de administración."""
+    fuente = _catalogo_usuarios()
+    origen = "PostgreSQL" if es_postgres_disponible() else "Archivo local"
+    salida = []
+    for u, d in fuente.items():
+        if not isinstance(d, dict):
+            continue
+        salida.append({
+            "username": str(u),
+            "nombre": str(d.get("nombre", "")),
+            "rol": str(d.get("rol", "")),
+            "activo": bool(d.get("activo", True)),
+            "ultimo_login": str(d.get("ultimo_login", "") or "-"),
+            "origen": origen,
+        })
+    return sorted(salida, key=lambda x: x["username"])
+
+
+def _guardar_almacen_local(usuarios: Dict[str, Any]) -> None:
+    escribir_atomico(AUTH_USERS_PATH, json.dumps(usuarios, indent=2, ensure_ascii=False))
+    _cargar_usuarios_por_mtime.clear()
+
+
+def _administradores_activos() -> int:
+    return sum(1 for d in _catalogo_usuarios().values()
+               if isinstance(d, dict) and d.get("rol") == "Administrador" and d.get("activo", True))
+
+
+def _validar_alta(username: str, nombre: str, rol: str, password: str) -> str:
+    u = (username or "").strip().lower()
+    if not _USUARIO_RE.match(u):
+        return "Usuario inválido: de 3 a 40 caracteres (letras, números, punto, guion bajo o guion)."
+    if not (nombre or "").strip():
+        return "Indica el nombre completo del usuario."
+    if len((nombre or "").strip()) > 150:
+        return "El nombre supera los 150 caracteres."
+    if rol not in obtener_roles():
+        return f"El rol '{rol}' no existe en la matriz de permisos."
+    if not password or len(password) < 8:
+        return "La contraseña debe tener al menos 8 caracteres."
+    if u in _catalogo_usuarios():
+        return f"El usuario '{u}' ya existe."
+    return ""
+
+
+def crear_usuario(username: str, nombre: str, rol: str, password: str) -> str:
+    """Alta de usuario. Devuelve cadena vacía si fue bien o el mensaje de error."""
+    u = (username or "").strip().lower()
+    error = _validar_alta(u, nombre, rol, password)
+    if error:
+        return error
+
+    hash_pw = generar_hash_password(password)
+    registro = {"nombre": (nombre or "").strip(), "rol": rol, "hash": hash_pw, "activo": True}
+
+    if es_postgres_disponible():
+        ok = ejecutar_escritura(
+            "INSERT INTO usuarios (username, nombre, rol, hash_password, activo) "
+            "VALUES (:u, :n, :r, :h, TRUE)",
+            {"u": u, "n": registro["nombre"], "r": rol, "h": hash_pw},
+        )
+        if not ok:
+            return "No se pudo crear el usuario en PostgreSQL."
+        obtener_usuarios_pg.clear()
+    else:
+        if ES_PRODUCCION:
+            return "Sin PostgreSQL no se pueden crear usuarios en producción."
+        try:
+            usuarios = inicializar_almacen_usuarios()
+        except Exception:
+            usuarios = {}
+        usuarios[u] = registro
+        try:
+            _guardar_almacen_local(usuarios)
+        except Exception:
+            return "No se pudo escribir el almacén local de usuarios."
+
+    registrar_acceso(obtener_usuario_actual().get("username", "desconocido"),
+                     obtener_usuario_actual().get("rol", "-"), "USUARIO_ALTA",
+                     origen=_origen_actual(), motivo=f"Alta de '{u}' con rol {rol}.")
+    return ""
+
+
+def actualizar_usuario(username: str, nombre: str, rol: str, activo: bool, password: str = "") -> str:
+    """Edita un usuario existente. Devuelve cadena vacía si fue bien o el error."""
+    u = (username or "").strip().lower()
+    actual = _catalogo_usuarios().get(u)
+    if not isinstance(actual, dict):
+        return f"El usuario '{u}' no existe."
+    if rol not in obtener_roles():
+        return f"El rol '{rol}' no existe en la matriz de permisos."
+    if not (nombre or "").strip():
+        return "Indica el nombre completo del usuario."
+    if password and len(password) < 8:
+        return "La contraseña debe tener al menos 8 caracteres."
+    # Un administrador no se puede dejar fuera de servicio a sí mismo ni
+    # destruir al último administrador activo (bloqueo de la consola).
+    yo = obtener_usuario_actual().get("username", "")
+    if u == yo and not activo:
+        return "No puedes desactivar tu propia cuenta."
+    era_admin = actual.get("rol") == "Administrador" and actual.get("activo", True)
+    ahora_admin = rol == "Administrador" and activo
+    if era_admin and not ahora_admin and _administradores_activos() <= 1:
+        return "Debe quedar al menos un administrador activo."
+
+    nombre_v = (nombre or "").strip()
+    hash_pw = generar_hash_password(password) if password else None
+
+    if es_postgres_disponible():
+        ok = ejecutar_escritura(
+            "UPDATE usuarios SET nombre = :n, rol = :r, activo = :a"
+            + (", hash_password = :h" if hash_pw else "")
+            + " WHERE username = :u",
+            {"n": nombre_v, "r": rol, "a": bool(activo), "u": u, **({"h": hash_pw} if hash_pw else {})},
+        )
+        if not ok:
+            return "No se pudo actualizar el usuario en PostgreSQL."
+        obtener_usuarios_pg.clear()
+    else:
+        if ES_PRODUCCION:
+            return "Sin PostgreSQL no se pueden editar usuarios en producción."
+        try:
+            usuarios = inicializar_almacen_usuarios()
+        except Exception:
+            usuarios = {}
+        usuarios[u].update({"nombre": nombre_v, "rol": rol, "activo": bool(activo)})
+        if hash_pw:
+            usuarios[u]["hash"] = hash_pw
+        try:
+            _guardar_almacen_local(usuarios)
+        except Exception:
+            return "No se pudo escribir el almacén local de usuarios."
+
+    cambios = []
+    if actual.get("nombre") != nombre_v:
+        cambios.append(f"nombre '{actual.get('nombre')}' -> '{nombre_v}'")
+    if actual.get("rol") != rol:
+        cambios.append(f"rol '{actual.get('rol')}' -> '{rol}'")
+    if bool(actual.get("activo", True)) != bool(activo):
+        cambios.append("activado" if activo else "desactivado")
+    if hash_pw:
+        cambios.append("contraseña restablecida")
+
+    registrar_acceso(obtener_usuario_actual().get("username", "desconocido"),
+                     obtener_usuario_actual().get("rol", "-"), "USUARIO_CAMBIO",
+                     origen=_origen_actual(),
+                     motivo=f"Cambio de '{u}': " + (", ".join(cambios) if cambios else "sin cambios visibles") + ".")
+    return ""
 
 
 def verificar_credenciales(username_input: str, password_input: str, origen: str = "") -> Optional[Dict[str, Any]]:
@@ -399,17 +563,19 @@ def es_administrador() -> bool:
 
 
 def tiene_permiso(permiso_clave: str) -> bool:
-    return ROLES_PERMISOS.get(obtener_usuario_actual().get("rol", "Invitado"), {}).get(permiso_clave, False)
+    return permiso_de_rol(obtener_usuario_actual().get("rol", "Invitado"), permiso_clave)
 
 
 def cerrar_sesion():
     """Cierra la sesión del usuario, limpiando el estado de autenticación."""
-    user = obtener_usuario_actual().get("username", "desconocido")
-    # Limpiar el estado ANTES de auditar: registrar_evento_auditoria lanza en
-    # producción si PG falla, y el logout no debe dejar la sesión abierta.
+    usuario_sesion = obtener_usuario_actual()
+    user = usuario_sesion.get("username", "desconocido")
+    # Limpiar el estado ANTES de auditar: el cierre debe ser efectivo aunque
+    # la bitácora falle (registrar_acceso no lanza, pero el orden queda igual).
     _limpiar_estado_sesion()
     try:
-        registrar_evento_auditoria(doc_name="autenticacion", accion="LOGOUT", version_ant=1, version_nueva=1, autor=user, motivo="Cierre voluntario de sesión en consola web.")
+        registrar_acceso(user, usuario_sesion.get("rol", "-"), "LOGOUT", origen=_origen_actual(),
+                         motivo="Cierre voluntario de sesión en consola web.")
     except Exception:
         # El cierre ya es efectivo; un fallo de bitácora no debe reabrir la sesión.
         pass
@@ -457,7 +623,6 @@ def renderizar_pantalla_login():
                 <div>
                     <span class="search-doc-title" style="margin-left: 8px;">Consola de Infraestructura y Operaciones</span>
                 </div>
-                <span class="badge-info">[Inicio]</span>
             </div>
             <div style="font-size: 0.84rem; color: var(--text-secondary); margin-top: 6px;">
                 Inicia sesión para consultar la base técnica y el inventario operativo.
@@ -486,8 +651,7 @@ def renderizar_pantalla_login():
         with st.container(border=True):
             st.markdown("""
             <div style="margin-bottom: 12px;">
-                <span class="badge-info">[Acceso]</span>
-                <div style="font-family: var(--font-serif); font-size: 1.3rem; font-weight: 500; margin-top: 8px; color: var(--text-primary);">Inicio de sesión</div>
+                <div style="font-family: var(--font-serif); font-size: 1.3rem; font-weight: 500; color: var(--text-primary);">Inicio de sesión</div>
                 <div style="font-size: 0.82rem; color: var(--text-secondary);">Credenciales autorizadas de infraestructura</div>
             </div>
             """, unsafe_allow_html=True)
@@ -515,7 +679,8 @@ def renderizar_pantalla_login():
                 if user_info:
                     # Auditar ANTES de autenticar: si la bitácora falla en
                     # producción, no debe quedar una sesión activa sin evento.
-                    registrar_evento_auditoria(doc_name="autenticacion", accion="LOGIN_EXITOSO", version_ant=1, version_nueva=1, autor=user_info["username"], motivo=f"Inicio exitoso [{user_info['rol']}].")
+                    registrar_acceso(user_info["username"], user_info["rol"], "LOGIN_EXITOSO",
+                                     origen=_origen_actual(), motivo=f"Inicio exitoso [{user_info['rol']}].")
                     st.session_state["auth_activa"] = True
                     st.session_state["usuario_actual"] = user_info
                     st.session_state["auth_ultima_actividad"] = time.time()
@@ -523,10 +688,14 @@ def renderizar_pantalla_login():
                     st.toast(f"Bienvenido, {user_info['nombre']}.")
                     st.rerun()
                 else:
-                    registrar_evento_auditoria(doc_name="autenticacion", accion="LOGIN_FALLIDO", version_ant=1, version_nueva=1, autor=username_in.strip() or "desconocido", motivo="Credenciales inválidas.")
-                    if username_in.strip() and _esta_bloqueado(_clave_intentos(username_in, _origen_actual())):
+                    origen_in = _origen_actual()
+                    if username_in.strip() and _esta_bloqueado(_clave_intentos(username_in, origen_in)):
+                        registrar_acceso(username_in.strip(), "-", "LOGIN_BLOQUEADO", origen_in,
+                                         "Cuenta bloqueada por intentos fallidos.")
                         st.error("Cuenta bloqueada por intentos fallidos. Espera unos minutos y vuelve a intentar.")
                     else:
+                        registrar_acceso(username_in.strip() or "desconocido", "-", "LOGIN_FALLIDO", origen_in,
+                                         "Credenciales inválidas.")
                         st.error("Usuario o contraseña incorrectos.")
 
     with col_manual:
