@@ -46,12 +46,17 @@ services:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - OPERADOR_PASSWORD=${OPERADOR_PASSWORD:-}
       - AUDITOR_PASSWORD=${AUDITOR_PASSWORD:-}
+      # Alertas: endpoint de estado en ALERT_PORT y aviso por webhook.
+      - ALERT_PORT=${ALERT_PORT:-8502}
+      - ALERT_WEBHOOK_URL=${ALERT_WEBHOOK_URL:-}
     volumes:
       # El entrypoint corrige la propiedad del punto de montaje y baja privilegios,
       # por lo que ./data puede pertenecer al usuario del host.
       - ./data:/app/data
     ports:
       - "${APP_PORT:-8501}:8501"
+      # Endpoint de estado de dependencias (/estado) para el monitor externo.
+      - "${ALERT_PORT:-8502}:8502"
     networks:
       - red_infraestructura
 

@@ -12,7 +12,8 @@ ENV PYTHONUNBUFFERED=1 \
     STREAMLIT_SERVER_PORT=8501 \
     STREAMLIT_SERVER_ADDRESS=0.0.0.0 \
     STREAMLIT_SERVER_HEADLESS=true \
-    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false
+    STREAMLIT_BROWSER_GATHER_USAGE_STATS=false \
+    ALERT_PORT=8502
 
 WORKDIR /app
 
@@ -42,8 +43,9 @@ RUN mkdir -p /app/data/docs/assets /app/data/originals /app/data/inbox /app/data
     && chown -R appuser:appuser /app/data
 RUN sed -i 's/\r$//' /app/docker/entrypoint.sh && chmod +x /app/docker/entrypoint.sh
 
-# Exponer puerto predeterminado de Streamlit
+# Exponer puertos: consola (8501) y endpoint de estado/alertas (8502)
 EXPOSE 8501
+EXPOSE 8502
 
 # Verificación de salud interna del contenedor
 HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
