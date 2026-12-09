@@ -51,10 +51,8 @@ def renderizar_manual_lanzamiento():
     st.markdown("""
     <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--border-subtle); padding-bottom:10px; margin-bottom:12px;">
         <div style="display:flex; align-items:center; gap:8px;">
-            <span class="badge-info">[Guía rápida]</span>
             <span style="font-family:var(--font-serif); font-size:1.15rem; font-weight:500; color:var(--text-primary); margin-left:4px;">Uso de la Consola</span>
         </div>
-        <span class="badge-tag">Primeros pasos</span>
     </div>
     <div style="font-size: 0.86rem; line-height: 1.55; color: var(--text-secondary); margin-bottom: 14px;">
         Busca, consulta y gestiona documentos técnicos e inventario en un entorno unificado.

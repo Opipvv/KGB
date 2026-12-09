@@ -348,13 +348,19 @@ div[data-testid="stWidgetLabel"] p {
     margin-bottom: 4px !important;
 }
 
+/* El icono de ayuda va pegado a su etiqueta: el contenedor de Streamlit viene
+   con flex: 1 y lo empuja al borde derecho de la columna. */
+[data-testid="stWidgetLabel"] > div {
+    flex: 0 0 auto !important;
+    margin-left: 4px !important;
+}
+
 /* 5. Botones Planos */
 /* Botones Primarios (Estándar y de Formularios) */
 button[kind="primary"],
 button[kind="primaryFormSubmit"],
 button[data-testid="baseButton-primary"],
 button[data-testid="stBaseButton-primaryFormSubmit"],
-div[data-testid="stFormSubmitButton"] button,
 div[data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"],
 div[data-testid="stButton"] button[kind="primary"] {
     background-color: var(--btn-primary-bg) !important;
@@ -370,7 +376,6 @@ button[kind="primary"]:hover,
 button[kind="primaryFormSubmit"]:hover,
 button[data-testid="baseButton-primary"]:hover,
 button[data-testid="stBaseButton-primaryFormSubmit"]:hover,
-div[data-testid="stFormSubmitButton"] button:hover,
 div[data-testid="stButton"] button[kind="primary"]:hover {
     background-color: var(--btn-primary-hover) !important;
     border-color: var(--btn-primary-hover) !important;
@@ -383,10 +388,6 @@ button[kind="primary"] *,
 button[kind="primaryFormSubmit"] *,
 button[data-testid="baseButton-primary"] *,
 button[data-testid="stBaseButton-primaryFormSubmit"] *,
-div[data-testid="stFormSubmitButton"] button *,
-div[data-testid="stFormSubmitButton"] button p,
-div[data-testid="stFormSubmitButton"] button span,
-div[data-testid="stFormSubmitButton"] button div,
 div[data-testid="stButton"] button[kind="primary"] *,
 div[data-testid="stButton"] button[kind="primary"] p {
     color: var(--btn-primary-text) !important;
@@ -469,6 +470,37 @@ button[kind="secondaryFormSubmit"] *,
     border: 1px solid var(--pastel-neutral-border);
 }
 
+/* 6b. Tabla con tags (listados de administración) */
+.tabla-tags {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+}
+
+.tabla-tags th {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 2px solid var(--border-medium);
+    color: var(--text-muted);
+    font-weight: 600;
+    font-size: 0.76rem;
+}
+
+.tabla-tags td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: middle;
+}
+
+.tabla-tags tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.tabla-tags td:first-child {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+}
+
 /* 7. Desplegables (Expanders) */
 [data-testid="stExpander"] {
     border: 1px solid var(--border-subtle) !important;
@@ -526,23 +558,6 @@ button[kind="secondaryFormSubmit"] *,
     font-weight: 600 !important;
     color: var(--text-primary) !important;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
-}
-
-.sidebar-format-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    margin-top: 6px;
-}
-
-.sidebar-format-tag {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    padding: 1px 6px;
-    border-radius: 4px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-subtle);
-    color: var(--text-secondary);
 }
 
 /* 8.1 Tarjeta Micro-Bento de Sesión de Usuario en Sidebar */
@@ -1071,15 +1086,7 @@ html {
     scrollbar-color: var(--border-medium) transparent;
 }
 
-/* 19. Badges de tipo de documento por extensión (color por familia) */
-.badge-ext-md { background-color: var(--pastel-blue-bg); color: var(--pastel-blue-text); border: 1px solid var(--pastel-blue-border); }
-.badge-ext-pdf { background-color: var(--pastel-crit-bg); color: var(--pastel-crit-text); border: 1px solid var(--pastel-crit-border); }
-.badge-ext-xlsx { background-color: var(--pastel-green-bg); color: var(--pastel-green-text); border: 1px solid var(--pastel-green-border); }
-.badge-ext-img { background-color: var(--pastel-blue-bg); color: var(--pastel-blue-text); border: 1px solid var(--pastel-blue-border); }
-.badge-ext-csv { background-color: var(--pastel-neutral-bg); color: var(--pastel-neutral-text); border: 1px solid var(--pastel-neutral-border); }
-.badge-ext-zip { background-color: var(--pastel-amber-bg); color: var(--pastel-amber-text); border: 1px solid var(--pastel-amber-border); }
-
-/* 20. Badges de rol en sidebar */
+/* 19. Badges de rol en sidebar */
 .badge-rol-admin { background-color: var(--pastel-crit-bg); color: var(--pastel-crit-text); border: 1px solid var(--pastel-crit-border); }
 .badge-rol-operador { background-color: var(--pastel-blue-bg); color: var(--pastel-blue-text); border: 1px solid var(--pastel-blue-border); }
 .badge-rol-auditor { background-color: var(--pastel-neutral-bg); color: var(--pastel-neutral-text); border: 1px solid var(--pastel-neutral-border); }

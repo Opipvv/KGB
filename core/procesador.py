@@ -399,7 +399,7 @@ def preparar_markdown_con_imagenes(md_content: str, ruta_original: str | None = 
     # solo markdown (encabezados, tablas, imágenes). El chrome de la app se
     # agrega después, ya confiable.
     md_content = html.escape(md_content)
-    res = re.sub(r'!\[([^\]]*)\]\((?:data:image/[^;]+;base64\.\.\.)\)', r'<span class="badge-tag" style="margin: 4px 0; display: inline-block;">[Gráfico / Diagrama en Documento Original]</span>', md_content)
+    res = re.sub(r'!\[([^\]]*)\]\((?:data:image/[^;]+;base64\.\.\.)\)', r'<span style="margin: 4px 0; display: inline-block; font-size: 0.78rem; color: var(--text-muted);">Gráfico / Diagrama en Documento Original</span>', md_content)
 
     if not re.search(r'!\[.*?\]\(.*?\)|<img\s+[^>]*src=', res):
         m_bin = re.search(r'\*\*Archivo Binario:\*\*\s*`([^`]+)`', res)

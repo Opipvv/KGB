@@ -62,7 +62,7 @@ def renderizar_modulo_mantenimientos(df_mantenimientos_cache: pd.DataFrame):
         st.info("Suba un archivo de inventario desde el panel lateral (Subir Archivos) o configure PostgreSQL para cargar los mantenimientos automáticamente.")
 
     total_reg = len(df_filtrado)
-    st.markdown(f"<div style='font-size:0.85rem;margin-bottom:8px;font-weight:500;'><span class='badge-info'>{total_reg} registros encontrados</span></div>", unsafe_allow_html=True)
+    st.markdown(f"<div style='font-size:0.85rem;margin-bottom:8px;font-weight:500;color:var(--text-secondary);'>{total_reg} registros encontrados</div>", unsafe_allow_html=True)
     if not df_filtrado.empty:
         tam_pagina_m = st.selectbox("Registros por página:", [25, 50, 100, 200], index=1, key="maint_tam_pagina")
         total_paginas_m = max(1, (total_reg + tam_pagina_m - 1) // tam_pagina_m)

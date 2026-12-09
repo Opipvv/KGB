@@ -212,27 +212,19 @@ def renderizar_pestana_documentacion(doc_store: dict):
             u_time = historial[-1]["timestamp"] if historial else "N/A"
             ruta_orig = obtener_ruta_original(doc_sel, doc_cont)
             tags_doc = obtener_tags_documento(doc_sel)
-            tags_badges = " ".join([f'<span class="badge-info" style="font-size:0.65rem;padding:0 4px;">[{html.escape(str(t))}]</span>' for t in tags_doc]) if tags_doc else '<span class="badge-warn" style="font-size:0.65rem;padding:0 4px;">[Sin Categoría]</span>'
+            tags_badges = " ".join(f'<span style="font-size:0.75rem;color:var(--text-muted);">{html.escape(str(t))}</span>' for t in tags_doc) if tags_doc else '<span class="badge-warn">[Sin Categoría]</span>'
             ext_badge = os.path.splitext(doc_sel)[1].upper().replace(".", "") or "MD"
-            ext_clase = {
-                "MD": "badge-ext-md", "PDF": "badge-ext-pdf",
-                "XLSX": "badge-ext-xlsx", "XLS": "badge-ext-xlsx",
-                "PNG": "badge-ext-img", "JPG": "badge-ext-img",
-                "JPEG": "badge-ext-img", "SVG": "badge-ext-img",
-                "WEBP": "badge-ext-img", "CSV": "badge-ext-csv",
-                "ZIP": "badge-ext-zip",
-            }.get(ext_badge, "badge-tag")
             version_clase = "doc-version-borde-texto" if u_ver == 1 else "doc-version-borde"
             sin_cat_clase = "doc-sin-categoria" if not tags_doc else ""
 
             st.markdown(f"""
             <div class="{version_clase} {sin_cat_clase}" style="display:flex;justify-content:space-between;align-items:center;padding:4px 0 6px 0;margin:2px 0 6px 0;font-size:0.78rem;border-bottom:1px solid var(--border-subtle);gap:6px;">
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <span class="{ext_clase}" style="font-size:0.62rem;padding:0 4px;">[{ext_badge}]</span>
-                    <span class="badge-ok" style="font-size:0.62rem;padding:0 4px;">v{u_ver}</span>
+                    <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);">{ext_badge}</span>
+                    <span style="font-size:0.75rem;color:var(--text-secondary);">v{u_ver}</span>
                     {tags_badges}
-                    <span style="color:var(--text-secondary);font-size:0.72rem;">Editor: <b style="color:var(--text-primary);font-size:0.72rem;">{html.escape(str(u_edit))}</b></span>
-                    <span style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.68rem;">· {u_time}</span>
+                    <span style="color:var(--text-secondary);font-size:0.75rem;">Editor: <b style="color:var(--text-primary);font-size:0.75rem;">{html.escape(str(u_edit))}</b></span>
+                    <span style="color:var(--text-muted);font-family:var(--font-mono);font-size:0.75rem;">· {u_time}</span>
                 </div>
                 <div style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-mono);">{doc_sel}</div>
             </div>
@@ -346,7 +338,7 @@ def renderizar_pestana_documentacion(doc_store: dict):
             st.markdown(f"""
             <div class="bento-card" style="padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
                 <div><b>Documento Activo:</b> <span style="color:var(--text-primary);font-weight:600;">{normalizar_titulo_display(doc_act_edit)}</span> <span style="font-family:var(--font-mono);color:var(--text-muted);font-size:0.8rem;">({doc_act_edit})</span></div>
-                <div><span class="badge-ok">Versión Activa: v{u_ver_e}</span></div>
+                <div><span style="font-size:0.75rem;color:var(--text-secondary);">Versión Activa: v{u_ver_e}</span></div>
             </div>
             """, unsafe_allow_html=True)
 

@@ -88,11 +88,11 @@ def renderizar_sidebar(user_act: dict, doc_store: dict) -> str:
                 rol_etiqueta = {"Administrador": "ADMIN", "Operador": "OPER", "Auditor": "AUD"}.get(rol, rol[:3].upper())
                 st.markdown(
                     f'<span style="display:inline-flex; align-items:center; gap:8px; line-height:1;">'
-                    f'<span style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:4px; background:var(--bg-surface-subtle); border:1px solid var(--border-subtle); color:var(--text-secondary); flex-shrink:0;">'
+                    f'<span style="display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; color:var(--text-secondary); flex-shrink:0;">'
                     f'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>'
                     f'</span>'
                     f'<span style="font-family:var(--font-mono); font-size:0.82rem; font-weight:600; color:var(--text-primary);">{user_act.get("username", "usuario")}</span>'
-                    f'<span class="{rol_clase}" style="font-size:0.65rem;padding:1px 6px;margin-left:6px;">[{rol_etiqueta}]</span>'
+                    f'<span class="{rol_clase}" style="padding:1px 6px;margin-left:6px;">[{rol_etiqueta}]</span>'
                     f'</span>',
                     unsafe_allow_html=True
                 )
@@ -115,8 +115,15 @@ def renderizar_sidebar(user_act: dict, doc_store: dict) -> str:
             "Plantillas y Runbooks",
             "Modo Lectura",
         ]
+        # Administración: solo para quien gestiona usuarios o audita accesos.
+        if tiene_permiso("puede_gestionar_usuarios") or tiene_permiso("puede_ver_auditoria"):
+            opciones_nav.append("Administración")
 
         if st.session_state.pop("_ir_consola", False):
+            st.session_state["nav_seccion_activa"] = opciones_nav[0]
+
+        # Si la sección guardada ya no existe para este rol, volver al inicio.
+        if st.session_state.get("nav_seccion_activa") not in opciones_nav:
             st.session_state["nav_seccion_activa"] = opciones_nav[0]
 
         seccion_sel = st.radio(
@@ -135,7 +142,6 @@ def renderizar_sidebar(user_act: dict, doc_store: dict) -> str:
                 st.caption("Tu rol no permite subir archivos.")
                 uploaded_files = None
             else:
-                st.markdown('<div class="sidebar-format-tags" style="margin-bottom:8px;"><span class="sidebar-format-tag">[ZIP]</span><span class="sidebar-format-tag">[PDF]</span><span class="sidebar-format-tag">[DOCX]</span><span class="sidebar-format-tag">[XLSX]</span><span class="sidebar-format-tag">[DIAGRAMAS]</span><span class="sidebar-format-tag">[MD]</span></div>', unsafe_allow_html=True)
                 uploaded_files = st.file_uploader(
                     "Arrastra archivos o un paquete .zip:",
                     accept_multiple_files=True,
@@ -145,7 +151,6 @@ def renderizar_sidebar(user_act: dict, doc_store: dict) -> str:
             if uploaded_files:
                 st.markdown(f"""
                 <div style="background:var(--bg-surface);border:1px solid var(--border-medium);border-radius:6px;padding:8px 10px;margin:8px 0 6px 0;font-size:0.8rem;">
-                    <span class="badge-info">[Elegir Categoría]</span>
                     <div style="margin-top:4px;color:var(--text-secondary);">Archivos a subir: <b>{len(uploaded_files)} archivo(s)</b>.</div>
                 </div>
                 """, unsafe_allow_html=True)
@@ -302,7 +307,7 @@ def renderizar_sidebar(user_act: dict, doc_store: dict) -> str:
                     cfg_cnt = sum(1 for s in sec_list if s["estado"] == "[CONFIGURADO]")
                     st.markdown(f"<div style='font-size:0.72rem;margin-bottom:8px;'>Estado: <b>{cfg_cnt} configurada(s)</b>.</div>", unsafe_allow_html=True)
                     for s in sec_list:
-                        badge_s = '<span class="badge-ok" style="font-size:0.62rem;padding:1px 4px;">[Configurado]</span>' if s["estado"] == "[CONFIGURADO]" else '<span class="badge-tag" style="font-size:0.62rem;padding:1px 4px;">[No configurado]</span>'
+                        badge_s = '<span class="badge-ok" style="padding:1px 4px;">[Configurado]</span>' if s["estado"] == "[CONFIGURADO]" else '<span class="badge-tag" style="padding:1px 4px;">[No configurado]</span>'
                         prev_s = f"({html.escape(str(s['vista_previa']))})" if s['vista_previa'] != '-' else ""
                         st.markdown(f"<div style='font-size:0.72rem;padding:3px 0;display:flex;justify-content:space-between;align-items:center;'><span style='font-family:monospace;font-weight:600;'>{html.escape(str(s['clave']))}</span>{badge_s}</div><div style='font-size:0.75rem;margin-bottom:4px;'>Origen: {s['origen']} {prev_s}</div>", unsafe_allow_html=True)
 

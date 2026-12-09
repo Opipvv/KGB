@@ -225,9 +225,9 @@ def renderizar_diagrama_limpio(ruta_original: str, doc_name: str, md_content: st
     st.markdown(f"""
     <div class="bento-card" style="padding: 10px 14px; margin-bottom: 12px; font-size: 0.84rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
         <div><b>Archivo:</b> <code style="color: var(--text-primary);">{fname}</code></div>
-        <div><b>Formato:</b> <span class="badge-ok">{ext.upper().replace('.', '')}</span></div>
+        <div><b>Formato:</b> <code>{ext.upper().replace('.', '')}</code></div>
         <div><b>Tamaño:</b> <code>{size_kb:.1f} KB</code></div>
-        <div><b>Versión:</b> <span class="badge-ok">v{ultima_version}</span></div>
+        <div><b>Versión:</b> <span style="color:var(--text-secondary);">v{ultima_version}</span></div>
         <div><b>Último Editor:</b> <span style="color: var(--text-secondary);">{html.escape(str(ultimo_editor))}</span></div>
     </div>
     """, unsafe_allow_html=True)
@@ -302,8 +302,8 @@ def renderizar_original_adaptativo(ruta_original: str, doc_name: str, md_content
     <div class="visor-source-meta-bar">
         <div class="visor-source-meta-title"><b>Archivo Fuente:</b> <code>{fname}</code></div>
         <div class="visor-source-meta-tags">
-            <span class="badge-tag">{ext.upper().replace('.', '')}</span>
-            <span class="badge-tag">{size_kb:.1f} KB</span>
+            <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);">{ext.upper().replace('.', '')}</span>
+            <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);">{size_kb:.1f} KB</span>
         </div>
     </div>
     """, unsafe_allow_html=True)
@@ -343,7 +343,7 @@ def renderizar_original_adaptativo(ruta_original: str, doc_name: str, md_content
                     st.markdown(f"""
                     <div class="visor-pptx-slide-card">
                         <div class="visor-pptx-slide-header">
-                            <span class="badge-tag">Diapositiva {s['numero']}</span>
+                            <span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);">Diapositiva {s['numero']}</span>
                             <span class="visor-pptx-slide-title">{s['titulo']}</span>
                         </div>
                         <div class="visor-pptx-slide-body">
@@ -560,10 +560,6 @@ _CSS_ZEN = """
 .zen-reader-canvas table {{
     border: 1px solid {border} !important;
 }}
-.zen-toc-card {{
-    background-color: {card_bg} !important;
-    border: 1px solid {border} !important;
-}}
 .zen-toc-item {{
     color: {fg_subtle} !important;
 }}
@@ -577,16 +573,18 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
     _prefs_zen = _cargar_prefs_zen()
     st.session_state.setdefault("zen_theme_selector", _prefs_zen.get("tema", "Cálido"))
     st.session_state.setdefault("zen_font_size_selector", _prefs_zen.get("tam_fuente", "Normal (15px)"))
-    st.html("<style>section[data-testid=\"stSidebar\"], header[data-testid=\"stHeader\"] { display: none !important; } [data-testid=\"stMainBlockContainer\"] { max-width: 98vw !important; padding: 0.6rem 1.4rem !important; } .zen-controles { display: flex; align-items: center; gap: 8px; background: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 6px 10px; } .zen-controles .stSelectbox > div > div { background-color: var(--bg-surface) !important; border: 1px solid var(--border-medium) !important; border-radius: 4px !important; font-size: 0.82rem !important; } .zen-controles .stSelectbox > div > div:hover { border-color: var(--border-medium) !important; } .zen-controles .stSelectbox svg { fill: var(--text-secondary) !important; } .zen-search-input input { padding: 6px 10px !important; font-size: 0.85rem !important; }</style>")
+    st.html("<style>section[data-testid=\"stSidebar\"], header[data-testid=\"stHeader\"] { display: none !important; } [data-testid=\"stMainBlockContainer\"] { max-width: 98vw !important; padding: 0.6rem 1.4rem !important; } .zen-controles { display: flex; align-items: center; gap: 8px; } .zen-controles .stSelectbox > div > div { background-color: var(--bg-surface) !important; border: 1px solid var(--border-medium) !important; border-radius: 4px !important; font-size: 0.82rem !important; } .zen-controles .stSelectbox > div > div:hover { border-color: var(--border-medium) !important; } .zen-controles .stSelectbox svg { fill: var(--text-secondary) !important; } .zen-search-input input { padding: 6px 10px !important; font-size: 0.85rem !important; }</style>")
 
-    col_zt_title, col_zt_search, col_zt_theme, col_zt_exit = st.columns([3.2, 2.4, 2.2, 1.2], vertical_alignment="center")
+    # Barra superior en una sola fila: título, búsqueda y Salir. Tema y tamaño
+    # de fuente viven en el rail izquierdo (bloque "Lectura").
+    col_zt_title, col_zt_search, col_zt_exit = st.columns([4, 3, 1.4], vertical_alignment="center")
 
     with col_zt_title:
         st.markdown(f"""
         <div style="display:flex;align-items:center;gap:8px;padding-top:4px;">
-            <span class="badge-ok" style="font-size:0.7rem;padding:2px 8px;font-weight:600;">[Modo Lectura]</span>
+            <span class="badge-ok" style="padding:2px 8px;font-weight:600;">[Modo Lectura]</span>
             <span style="font-family:var(--font-serif);font-size:1.2rem;font-weight:600;color:var(--text-primary);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;">{normalizar_titulo_display(doc_name)}</span>
-            <span class="badge-info" style="font-size:0.68rem;padding:2px 6px;font-weight:500;">v{u_ver}</span>
+            <span style="font-family:var(--font-mono);font-size:0.78rem;color:var(--text-muted);">v{u_ver}</span>
         </div>
         """, unsafe_allow_html=True)
 
@@ -600,17 +598,6 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
                 st.session_state["zen_search_version"] += 1
                 st.rerun()
 
-    with col_zt_theme:
-        st.markdown('<div class="zen-controles">', unsafe_allow_html=True)
-        col_zt_th1, col_zt_th2 = st.columns(2)
-        with col_zt_th1:
-            tema_lectura = st.selectbox("Tema", ["Cálido", "Sepia", "Grafito"], label_visibility="collapsed", key="zen_theme_selector")
-        with col_zt_th2:
-            tam_fuente = st.selectbox("Tamaño", ["Normal (15px)", "Grande (17px)", "Compacto (13px)"], label_visibility="collapsed", key="zen_font_size_selector")
-        st.markdown('</div>', unsafe_allow_html=True)
-        # Persistir preferencias al cambiar tema o tamaño de fuente.
-        _guardar_prefs_zen({"tema": tema_lectura, "tam_fuente": tam_fuente})
-
     with col_zt_exit:
         if st.button("Salir", type="primary", width="stretch", key="btn_exit_zen_studio", help="Vuelve a la consola de operaciones (tecla Esc)"):
             st.session_state["zen_studio_activo"] = False
@@ -619,37 +606,37 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
             st.session_state["nav_seccion_activa"] = "Consultas y Búsqueda"
             st.rerun()
 
-    # Botones de atajos de teclado del lector zen: se muestran para que los
-    # usuarios los descubran y los usen; pulsar uno equivale a teclear la
-    # tecla correspondiente (app.py lee el parámetro zen_nav al rerun).
-    cols_atajos = st.columns(6)
-    with cols_atajos[0]:
-        if st.button("Anterior (k)", key="zen_atajo_prev", width="stretch", help="Documento anterior (tecla k o flecha arriba)"):
-            st.query_params["zen_nav"] = "prev"
-            st.rerun()
-    with cols_atajos[1]:
-        if st.button("Siguiente (j)", key="zen_atajo_next", width="stretch", help="Documento siguiente (tecla j o flecha abajo)"):
-            st.query_params["zen_nav"] = "next"
-            st.rerun()
-    with cols_atajos[2]:
-        if st.button("Fuente +", key="zen_atajo_font_bigger", width="stretch", help="Tamaño de fuente más grande (tecla + o =)"):
-            st.query_params["zen_nav"] = "font_bigger"
-            st.rerun()
-    with cols_atajos[3]:
-        if st.button("Fuente -", key="zen_atajo_font_smaller", width="stretch", help="Tamaño de fuente más pequeño (tecla -)"):
-            st.query_params["zen_nav"] = "font_smaller"
-            st.rerun()
-    with cols_atajos[4]:
-        if st.button("Reset (0)", key="zen_atajo_font_reset", width="stretch", help="Restaurar tamaño de fuente por defecto (tecla 0)"):
-            st.query_params["zen_nav"] = "font_reset"
-            st.rerun()
-    with cols_atajos[5]:
-        if st.button("Salir (Esc)", key="zen_atajo_exit", width="stretch", help="Volver a la consola de operaciones (tecla Esc)"):
-            st.query_params["zen_nav"] = "exit"
-            st.rerun()
+    # Atajos de teclado (también disponibles por teclado: j/k, +/-, 0, Esc).
+    with st.expander("Atajos de teclado", expanded=False):
+        cols_atajos = st.columns(6)
+        with cols_atajos[0]:
+            if st.button("Anterior (k)", key="zen_atajo_prev", width="stretch"):
+                st.query_params["zen_nav"] = "prev"
+                st.rerun()
+        with cols_atajos[1]:
+            if st.button("Siguiente (j)", key="zen_atajo_next", width="stretch"):
+                st.query_params["zen_nav"] = "next"
+                st.rerun()
+        with cols_atajos[2]:
+            if st.button("Fuente +", key="zen_atajo_font_bigger", width="stretch"):
+                st.query_params["zen_nav"] = "font_bigger"
+                st.rerun()
+        with cols_atajos[3]:
+            if st.button("Fuente -", key="zen_atajo_font_smaller", width="stretch"):
+                st.query_params["zen_nav"] = "font_smaller"
+                st.rerun()
+        with cols_atajos[4]:
+            if st.button("Reset (0)", key="zen_atajo_font_reset", width="stretch"):
+                st.query_params["zen_nav"] = "font_reset"
+                st.rerun()
+        with cols_atajos[5]:
+            if st.button("Salir (Esc)", key="zen_atajo_exit", width="stretch"):
+                st.query_params["zen_nav"] = "exit"
+                st.rerun()
 
     # Selector para cambiar de documento sin salir del Modo Lectura.
-    if doc_store:
+    # Con un solo documento es ruido: solo se pinta si hay más de uno.
+    if doc_store and len(doc_store) > 1:
         docs_opciones = sorted(doc_store.keys())
         doc_actual = doc_name
         idx_actual = docs_opciones.index(doc_actual) if doc_actual in docs_opciones else 0
@@ -673,12 +660,10 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
     _prefs_zen["historial"] = historial_zen
     _guardar_prefs_zen(_prefs_zen)
 
-    if len(historial_zen) > 1:
-        recientes = [d for d in historial_zen if d != doc_name]
-        st.markdown("##### Recientes")
-        for d in recientes:
-            st.markdown(f"- {normalizar_titulo_display(d)}", unsafe_allow_html=False)
-
+    # Tema y tamaño se leen del estado: el selector vive en el rail izquierdo,
+    # que se pinta después de aplicar el CSS, pero el valor ya está aquí.
+    tema_lectura = st.session_state.get("zen_theme_selector", "Cálido")
+    tam_fuente = st.session_state.get("zen_font_size_selector", "Normal (15px)")
     font_size_val = "17px" if "Grande" in tam_fuente else ("13px" if "Compacto" in tam_fuente else "15px")
     p_lec = PALETAS_LECTURA.get(tema_lectura, PALETAS_LECTURA["Cálido"])
     css_zen = _CSS_ZEN.format(bg=p_lec["bg"], fg=p_lec["fg"], fg_subtle=p_lec["fg_subtle"],
@@ -753,7 +738,7 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
                 toc_html_list = []
                 for it in toc_items:
                     indent = (it['nivel'] - 1) * 10
-                    badge_h = f"<span class='badge-tag' style='font-size:0.65rem;margin-right:4px;'>H{it['nivel']}</span>"
+                    badge_h = f"<span style='font-family:var(--font-mono);font-size:0.75rem;margin-right:4px;color:var(--text-muted);'>H{it['nivel']}</span>"
                     # El título viene del Markdown crudo del documento: sin escapar,
                     # un encabezado subido inyecta HTML en el índice de todos los roles.
                     toc_html_list.append(f"<div class='zen-toc-item' style='margin-left:{indent}px;'>{badge_h} {html.escape(it['titulo'])}</div>")
@@ -762,17 +747,17 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
             st.info("Este documento no tiene secciones.")
             seccion_sel = "Documento Completo"
 
-        st.markdown(f"""
-        <div class="bento-card" style="padding:10px 14px;margin-top:10px;font-size:0.8rem;">
-            <div style="font-weight:600;color:var(--text-primary);margin-bottom:6px;">Detalles del Documento</div>
-            <div style="display:flex;flex-direction:column;gap:4px;color:var(--text-secondary);">
-                <div><b>Palabras:</b> {palabras:,}</div>
-                <div><b>Lectura:</b> ~{minutos_lectura} min</div>
-                <div><b>Editor:</b> {html.escape(str(u_edit))}</div>
-                <div><b>Actualizado:</b> {u_time}</div>
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+        # Detalles en una sola línea de caption (antes: tarjeta apilada con 4 filas).
+        st.caption(f"{palabras:,} palabras · ~{minutos_lectura} min · Editor: {u_edit} · {u_time}")
+
+        # Bloque "Lectura": tema y tamaño de fuente (antes en la barra superior).
+        st.markdown("**Lectura**")
+        tema_sel = st.selectbox("Tema", ["Cálido", "Sepia", "Grafito"], key="zen_theme_selector")
+        tam_sel = st.selectbox("Tamaño", ["Normal (15px)", "Grande (17px)", "Compacto (13px)"], key="zen_font_size_selector")
+        # Persistir preferencias (se mezcla con el historial ya guardado arriba).
+        _prefs_zen["tema"] = tema_sel
+        _prefs_zen["tam_fuente"] = tam_sel
+        _guardar_prefs_zen(_prefs_zen)
 
         if ruta_original and os.path.exists(ruta_original):
             ext_orig = os.path.splitext(ruta_original)[1].lower()
@@ -805,7 +790,7 @@ def renderizar_zen_studio(doc_name: str, md_content: str, ruta_original: str | N
         if zen_search_query.strip():
             texto_preparado = preparar_markdown_con_imagenes(texto_a_mostrar, ruta_original=ruta_original)
             html_resaltado, cnt_coincidencias = resaltar_termino_en_html(texto_preparado, zen_search_query)
-            st.markdown(f"<div style='font-size:0.8rem;margin-bottom:6px;'><span class='badge-ok'>[{cnt_coincidencias} Coincidencias]</span> para '<b>{html.escape(zen_search_query)}</b>'</div>", unsafe_allow_html=True)
+            st.markdown(f"<div style='font-size:0.8rem;margin-bottom:6px;color:var(--text-secondary);'>{cnt_coincidencias} coincidencias para '<b>{html.escape(zen_search_query)}</b>'</div>", unsafe_allow_html=True)
         else:
             html_resaltado = preparar_markdown_con_imagenes(texto_a_mostrar, ruta_original=ruta_original)
 

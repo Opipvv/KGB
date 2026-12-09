@@ -48,10 +48,10 @@ def renderizar_modulo_consultas(doc_store: dict):
             st.markdown("""
             <div class="empty-state-container empty-state-accent">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:8px;"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                <div class="empty-state-console-icon">&gt;_ Buscador CMDB y Documentos</div>
+                <div class="empty-state-console-icon">&gt;_ Buscador de Documentos</div>
                 <div class="empty-state-title">Búsqueda Técnica Unificada</div>
-                <div class="empty-state-subtitle">Búsqueda directa en memoria RAM sobre inventario de servidores y documentación técnica.</div>
-                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">Ejemplos: BALANCER001, 10.24.0.125, JWT, Failover, SN-8842-A, DRP</div>
+                <div class="empty-state-subtitle"> Busqueda por palabras clave de documentos</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);margin-top:8px;">Ejemplos: BALANCER001, 10.24.0.125, JWT, DRP</div>
             </div>""", unsafe_allow_html=True)
         else:
             t0_d = time.perf_counter()
@@ -62,9 +62,9 @@ def renderizar_modulo_consultas(doc_store: dict):
             st.markdown(f"""
             <div class="bento-card" style="padding:10px 14px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <div><b>Término:</b> <code>{html.escape(active_duck_term)}</code></div>
-                <div><b>Servidores:</b> <span class="badge-ok">{len(df_srv_found)}</span></div>
-                <div><b>Documentos:</b> <span class="badge-info">{len(doc_matches_found)}</span></div>
-                <div><b>Tiempo:</b> <span class="badge-tag">{t_ms:.2f} ms</span></div>
+                <div><b>Servidores:</b> {len(df_srv_found)}</div>
+                <div><b>Documentos:</b> {len(doc_matches_found)}</div>
+                <div><b>Tiempo:</b> {t_ms:.2f} ms</div>
             </div>""", unsafe_allow_html=True)
 
             st.markdown(f"##### Servidores Encontrados ({len(df_srv_found)})")
@@ -93,8 +93,8 @@ def renderizar_modulo_consultas(doc_store: dict):
                     snip = resaltar_terminos_en_html(html.escape(extraer_fragmento_relevante(cont, active_duck_term, max_chars=350)), active_duck_term)
                     st.markdown(f"""
                     <div class="search-result-card" style="margin-bottom:10px;padding:12px 14px;">
-                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div><b>Documento:</b> <code>{html.escape(doc_n)}</code></div><span class="badge-info">{sc} pts</span></div>
-                        <div style="font-size:0.83rem;line-height:1.55;color:var(--text-secondary);background:var(--bg-surface-subtle);padding:10px 12px;border-radius:6px;border:1px solid var(--border-subtle);">{snip}</div>
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div><b>Documento:</b> <code>{html.escape(doc_n)}</code></div><span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);">{sc} pts</span></div>
+                        <div style="font-size:0.83rem;line-height:1.55;color:var(--text-secondary);padding:10px 0 0 0;">{snip}</div>
                     </div>""", unsafe_allow_html=True)
             else:
                 st.info(f"No se encontraron documentos para '{active_duck_term}'. Pruebe con términos más generales o revise la ortografía.")
@@ -162,7 +162,7 @@ def renderizar_modulo_consultas(doc_store: dict):
                     st.toast("Historial borrado.")
                     st.rerun()
 
-            for idx, it in enumerate(st.session_state.historial_busquedas):
-                badge_o = '<span class="badge-ok">[Reciente]</span>' if idx == 0 else f'<span class="badge-tag">[{it["timestamp"]}]</span>'
+            for it in st.session_state.historial_busquedas:
+                badge_o = f'<span style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-muted);">{it["timestamp"]}</span>'
                 st.markdown(f'<div style="margin-top:12px;margin-bottom:4px;font-size:0.9rem;">{badge_o} <span style="font-weight:600;margin-left:6px;">Consulta:</span> <code>{html.escape(it["query"])}</code></div>', unsafe_allow_html=True)
                 st.markdown(it["response"], unsafe_allow_html=True)

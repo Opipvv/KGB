@@ -646,8 +646,12 @@ def check_auth_bloqueo_por_origen():
         auth._INTENTOS_FALLIDOS.clear()
         for _ in range(auth._MAX_INTENTOS):
             auth._registrar_fallo("op|1.1.1.1")
-        for i in range(auth._MAX_CLAVES_INTENTOS + 100):
-            auth._registrar_fallo(f"ruido{i}|9.9.9.9")
+        # Sin persistencia en el bucle: 4096 escrituras atómicas tardan más que
+        # _VENTANA_BLOQUEO_S (60 s) y las marcas de "op" expirarían antes de la
+        # aserción. La poda por número de claves es lógica en memoria.
+        with mock.patch.object(auth, "_guardar_intentos_en_disco", lambda datos: None):
+            for i in range(auth._MAX_CLAVES_INTENTOS + 100):
+                auth._registrar_fallo(f"ruido{i}|9.9.9.9")
         assert auth._esta_bloqueado("op|1.1.1.1"), "el ruido no debe borrar el bloqueo"
     auth._INTENTOS_FALLIDOS.clear()
 
@@ -933,6 +937,101 @@ def check_ronda_pares_sidebar():
 
     assert inspect.getsource(ui_sb).count('tiene_permiso("puede_editar_vault")') >= 2, \
         "los callbacks de bóveda deben revalidar puede_editar_vault"
+
+
+def check_seccion_administracion():
+    """La sección Administración sólo aparece para gestores de usuarios o
+    auditores, y su pantalla respeta los permisos pestaña por pestaña."""
+    import core.ui_administracion as ui_adm
+
+    # (a) Visibilidad en el menú lateral según el rol.
+    with tempfile.TemporaryDirectory() as td:
+        for rol, esperado in (("Administrador", True), ("Auditor", True), ("Operador", False)):
+            at = _app_test(
+                _parches_aud_tags(td)
+                + _sesion_app(rol)
+                + "import core.ui_sidebar as sb\n"
+                "sb.renderizar_sidebar(st.session_state['usuario_actual'], {})\n"
+            )
+            at.run()
+            assert not at.exception, f"sidebar con rol {rol}: {at.exception}"
+            opciones = at.radio(key="nav_seccion_activa").options
+            assert ("Administración" in opciones) is esperado, \
+                f"rol {rol}: Administración {'debería' if esperado else 'no debería'} aparecer ({opciones})"
+
+    # (b) El gestor ve las tres pestañas con sus descargas.
+    with tempfile.TemporaryDirectory() as td:
+        at = _app_test(
+            _parches_aud_tags(td)
+            + _sesion_app("Administrador")
+            + "from core.ui_administracion import renderizar_administracion\n"
+            "renderizar_administracion()\n"
+        )
+        at.run()
+        assert not at.exception, f"la pantalla de administración falló: {at.exception}"
+        assert len(at.tabs) == 3, f"el Administrador debe ver 3 pestañas, hay {len(at.tabs)}"
+        assert any("Descargar" in b.label for b in at.download_button), \
+            "faltan las exportaciones a xlsx"
+        assert ui_adm.df_a_xlsx is not None
+
+    # (c) El Auditor sólo ve la bitácora de accesos; el Operador, ni la sección.
+    with tempfile.TemporaryDirectory() as td:
+        at = _app_test(
+            _parches_aud_tags(td)
+            + _sesion_app("Auditor")
+            + "from core.ui_administracion import renderizar_administracion\n"
+            "renderizar_administracion()\n"
+        )
+        at.run()
+        assert not at.exception, at.exception
+        assert len(at.tabs) == 1, f"el Auditor debe ver sólo Accesos, hay {len(at.tabs)}"
+
+    with tempfile.TemporaryDirectory() as td:
+        at = _app_test(
+            _parches_aud_tags(td)
+            + _sesion_app("Operador")
+            + "from core.ui_administracion import renderizar_administracion\n"
+            "renderizar_administracion()\n"
+        )
+        at.run()
+        assert not at.exception, at.exception
+        assert not at.tabs, "el Operador no debe ver pestañas de administración"
+        assert any("no permite" in a.value for a in at.warning), \
+            "debe avisar que su rol no permite el acceso"
+
+
+def check_ui_admin_tags_y_botones():
+    """La tabla de usuarios etiqueta rol, estado y origen; el CSS no pinta de
+    blanco el texto de los envíos de formulario secundarios (se ve un recuadro
+    vacío) y el icono de ayuda queda pegado a su etiqueta."""
+    import re
+    from core.configuracion import ESTILOS_CSS_PATH
+
+    with open(ESTILOS_CSS_PATH, encoding="utf-8") as f:
+        css = f.read()
+
+    sin_kind = re.search(r'div\[data-testid="stFormSubmitButton"\] button(?!\[)(?!:not)', css)
+    assert not sin_kind, (
+        "las reglas de stFormSubmitButton van con kind explícito: sin él, "
+        f"'{sin_kind.group(0)}' pinta de blanco el botón secundario")
+    assert 'button[kind="secondaryFormSubmit"] *' in css, \
+        "falta el color de texto de los envíos de formulario secundarios"
+    assert '[data-testid="stWidgetLabel"] > div' in css, \
+        "el icono de ayuda debe ir pegado a su etiqueta, no al borde de la columna"
+
+    with tempfile.TemporaryDirectory() as td:
+        at = _app_test(
+            _parches_aud_tags(td)
+            + _sesion_app("Administrador")
+            + "from core.ui_administracion import renderizar_administracion\n"
+            "renderizar_administracion()\n"
+        )
+        at.run()
+        assert not at.exception, f"la pantalla de administración falló: {at.exception}"
+        vista = " ".join(str(m.value) for m in at.markdown)
+        assert "badge-rol-" in vista, "la tabla de usuarios debe etiquetar el rol"
+        assert "[Activo]" in vista, "falta el tag de estado de la cuenta"
+        assert "badge-tag" in vista, "falta el tag de origen del usuario"
 
 
 def check_ronda_pares_bajas():
@@ -1330,6 +1429,30 @@ def check_tema_oscuro_completo():
         "el font-weight de alertas (ausente en estilos.css) debe seguir aplicando"
 
 
+def check_driver_psycopg3():
+    """El conector de PostgreSQL es psycopg3: sin psycopg2 en el entorno, la URL
+    se construye como postgresql+psycopg:// y sin variables no hay motor."""
+    import importlib.util
+    import core.db as db
+
+    assert importlib.util.find_spec("psycopg2") is None, \
+        "psycopg2 no debe seguir en el entorno: el driver unico es psycopg3"
+    try:
+        with mock.patch.dict(os.environ, {"DATABASE_URL": "postgresql://u:p@localhost:5432/x"}):
+            db._ENGINE = None
+            motor = db.obtener_engine()
+        assert motor is not None, "con DATABASE_URL el motor debe construirse"
+        assert str(motor.url).startswith("postgresql+psycopg://"), motor.url
+        assert motor.dialect.driver == "psycopg", motor.dialect.driver
+        motor.dispose()
+    finally:
+        db._ENGINE = None
+    with mock.patch.dict(os.environ, {}, clear=True):
+        db._ENGINE = None
+        assert db.obtener_engine() is None, "sin DATABASE_URL/DB_* no debe haber motor"
+    db._ENGINE = None
+
+
 if __name__ == "__main__":
     check_preflight_produccion()
     check_auth_desactivado_no_entra()
@@ -1356,10 +1479,13 @@ if __name__ == "__main__":
     check_plantillas_permiso_y_escapes()
     check_ronda_pares_escrituras()
     check_ronda_pares_sidebar()
+    check_seccion_administracion()
+    check_ui_admin_tags_y_botones()
     check_ronda_pares_bajas()
     check_ingesta_zip_crea_categoria()
     check_fase3_stdlib()
     check_cache_disco_documentos()
     check_ejecucion_paralela()
     check_tema_oscuro_completo()
+    check_driver_psycopg3()
     print("[OK] check_seams")

@@ -399,8 +399,8 @@ def generar_respuesta_asistente_local(prompt_usuario: str, doc_store: dict, df_s
 
         html_out = f"""<div class="bento-card">
     <div class="search-header-row">
-        <div><span class="badge-info">[Inventario]</span><span class="search-doc-title" style="margin-left: 8px;">{_e(row['servidor_id'])}</span></div>
-        <div><span class="{st_badge}">[{_e(estado)}]</span><span class="badge-tag" style="margin-left: 6px;">{_e(row['nivel_arquitectura'])}</span></div>
+        <div><span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">Inventario</span><span class="search-doc-title" style="margin-left: 8px;">{_e(row['servidor_id'])}</span></div>
+        <div><span class="{st_badge}">[{_e(estado)}]</span><span style="margin-left: 6px; font-size: 0.78rem; color: var(--text-muted);">{_e(row['nivel_arquitectura'])}</span></div>
     </div>
 
 | Dato | Valor |
@@ -423,13 +423,13 @@ def generar_respuesta_asistente_local(prompt_usuario: str, doc_store: dict, df_s
             html_out += f"\n\n**Documentación técnica relacionada ({len(doc_matches)}):**\n"
             for sec_name, sec_content, sec_score in doc_matches[:2]:
                 sec_tags = obtener_tags_documento(sec_name)
-                sec_tag_b = f'<span class="badge-tag" style="margin-left: 6px;">[{html.escape(sec_tags[0])}]</span>' if sec_tags else ""
+                sec_tag_b = f'<span style="margin-left: 6px; font-size: 0.78rem; color: var(--text-muted);">{html.escape(sec_tags[0])}</span>' if sec_tags else ""
                 sec_frag = resaltar_terminos_en_html(html.escape(limpiar_encabezados_snippet(extraer_fragmento_relevante(sec_content, prompt_usuario, max_chars=250))), prompt_usuario)
-                sec_b = "[Diagrama]" if sec_name.startswith("DIAGRAMA__") else "[Documento]"
+                sec_b = "Diagrama" if sec_name.startswith("DIAGRAMA__") else "Documento"
                 html_out += f"""\n<div style="background-color: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px; margin-top: 8px; font-size: 0.85rem;">
     <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
         <span><b>{sec_b} {html.escape(normalizar_titulo_display(sec_name))}</b>{sec_tag_b} <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">({html.escape(sec_name)})</span></span>
-        <span class="badge-tag">Puntos: {sec_score}</span>
+        <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">Puntos: {sec_score}</span>
     </div>
     <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">{sec_frag}</div>
 </div>"""
@@ -438,15 +438,15 @@ def generar_respuesta_asistente_local(prompt_usuario: str, doc_store: dict, df_s
     if doc_matches:
         doc_name, content, score = doc_matches[0]
         frag = resaltar_terminos_en_html(html.escape(limpiar_encabezados_snippet(extraer_fragmento_relevante(content, prompt_usuario))), prompt_usuario)
-        tipo_badge = "[Diagrama]" if doc_name.startswith("DIAGRAMA__") else "[Documento]"
+        tipo_badge = "Diagrama" if doc_name.startswith("DIAGRAMA__") else "Documento"
         score_label = "Alta" if score >= 20 else "Media"
         tags_doc0 = obtener_tags_documento(doc_name)
-        tag_badge0 = f'<span class="badge-tag" style="margin-left: 6px;">[{html.escape(tags_doc0[0])}]</span>' if tags_doc0 else ""
+        tag_badge0 = f'<span style="margin-left: 6px; font-size: 0.78rem; color: var(--text-muted);">{html.escape(tags_doc0[0])}</span>' if tags_doc0 else ""
 
         html_out = f"""<div class="bento-card">
     <div class="search-header-row">
-        <div><span class="badge-info">{tipo_badge}</span>{tag_badge0}<span class="search-doc-title" style="margin-left: 8px;">{html.escape(normalizar_titulo_display(doc_name))}</span><span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-left: 6px;">({html.escape(doc_name)})</span></div>
-        <div><span class="badge-ok">Coincidencia: {score_label}</span></div>
+        <div><span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">{tipo_badge}</span>{tag_badge0}<span class="search-doc-title" style="margin-left: 8px;">{html.escape(normalizar_titulo_display(doc_name))}</span><span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); margin-left: 6px;">({html.escape(doc_name)})</span></div>
+        <div><span style="font-size: 0.78rem; color: var(--text-secondary);">Coincidencia: {score_label}</span></div>
     </div>
     <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 6px;">Fragmento:</div>
     <div class="search-snippet-content">{frag}</div>
@@ -456,13 +456,13 @@ def generar_respuesta_asistente_local(prompt_usuario: str, doc_store: dict, df_s
             html_out += f"\n\n**Otros documentos relacionados ({len(doc_matches) - 1}):**\n"
             for sec_name, sec_content, sec_score in doc_matches[1:3]:
                 sec_tags = obtener_tags_documento(sec_name)
-                sec_tag_b = f'<span class="badge-tag" style="margin-left: 6px;">[{html.escape(sec_tags[0])}]</span>' if sec_tags else ""
+                sec_tag_b = f'<span style="margin-left: 6px; font-size: 0.78rem; color: var(--text-muted);">{html.escape(sec_tags[0])}</span>' if sec_tags else ""
                 sec_frag = resaltar_terminos_en_html(html.escape(limpiar_encabezados_snippet(extraer_fragmento_relevante(sec_content, prompt_usuario, max_chars=250))), prompt_usuario)
-                sec_b = "[Diagrama]" if sec_name.startswith("DIAGRAMA__") else "[Documento]"
+                sec_b = "Diagrama" if sec_name.startswith("DIAGRAMA__") else "Documento"
                 html_out += f"""\n<div style="background-color: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 10px 12px; margin-top: 8px; font-size: 0.85rem;">
     <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
         <span><b>{sec_b} {html.escape(normalizar_titulo_display(sec_name))}</b>{sec_tag_b} <span style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">({html.escape(sec_name)})</span></span>
-        <span class="badge-tag">Puntos: {sec_score}</span>
+        <span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">Puntos: {sec_score}</span>
     </div>
     <div style="font-size: 0.82rem; color: var(--text-secondary); line-height: 1.45;">{sec_frag}</div>
 </div>"""
@@ -501,7 +501,7 @@ def generar_respuesta_asistente(prompt_usuario: str, doc_store: dict) -> str:
             resultado = f"""<div class="bento-card">
     <div class="search-header-row">
         <div><span class="badge-ok">[OK]</span><span class="search-doc-title" style="margin-left: 8px;">Respuesta Técnica</span></div>
-        <div><span class="badge-tag">Asistente Técnico</span></div>
+        <div><span style="font-family: var(--font-mono); font-size: 0.75rem; color: var(--text-muted);">Asistente Técnico</span></div>
     </div>
 {html.escape(resp_texto)}
 <div class="search-meta-footer"><span>Asistente de Infraestructura</span><span>Fuentes: {len(df_srv)} inventario + {len(doc_matches)} documentos</span></div>
