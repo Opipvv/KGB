@@ -1,0 +1,2 @@
+# Dependencias de desarrollo y empaquetado (fuera del runtime y del Dockerfile).
+pyinstaller>=6.0,<7

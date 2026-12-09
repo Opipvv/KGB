@@ -48,3 +48,11 @@ Thumbs.db
 dist/
 build/
 
+# NSSM descargado por servicio/instalar_servicio.ps1 (binario, no versionado)
+servicio/nssm.exe
+servicio/nssm.zip
+
+# Logs de arranque de pruebas y del lanzador
+streamlit_test.log
+kgb_lanzador.log
+

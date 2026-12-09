@@ -4,24 +4,138 @@ trigger:
 pool:
   vmImage: ubuntu-latest
 
-steps:
-- task: UsePythonVersion@0
-  inputs:
-    versionSpec: '3.12'
-  displayName: 'Python 3.12'
+variables:
+  # Imagen publicada en ACR. La configuracion de Azure (conexion, registry,
+  # recurso y secretos) vive en el grupo de variables "kgb-produccion"
+  # (Pipelines > Library). Ese grupo solo se resuelve en las etapas de
+  # despliegue, para que los checks corran sin ninguna cuenta de Azure.
+  nombreImagen: kgb/consola
 
-- script: |
-    python -m pip install --upgrade pip
-    pip install -r requirements.txt
-  displayName: 'Instalar dependencias'
+stages:
+# -------------------------------------------------------------
+# 1. Checks: la bateria local + CI (mismos scripts que AGENTS.md)
+# -------------------------------------------------------------
+- stage: Checks
+  displayName: 'Checks de seguridad y regresion'
+  jobs:
+  - job: Python
+    displayName: 'Checks'
+    steps:
+    - task: UsePythonVersion@0
+      inputs:
+        versionSpec: '3.12'
+      displayName: 'Python 3.12'
 
-- script: |
-    python tests/check_seams.py
-    python tests/check_bugfixes.py
-    python tests/check_security_high.py
-    python tests/check_nivel1.py
-    python tests/check_auditoria_log.py
-    python tests/check_auth_versionado.py
-    python tests/check_visor_imagenes.py
-    python tests/check_botones.py
-  displayName: 'Checks de seguridad y regresión'
+    - script: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+      displayName: 'Instalar dependencias'
+
+    - script: |
+        python tests/check_seams.py
+        python tests/check_bugfixes.py
+        python tests/check_security_high.py
+        python tests/check_nivel1.py
+        python tests/check_auditoria_log.py
+        python tests/check_auth_versionado.py
+        python tests/check_visor_imagenes.py
+        python tests/check_botones.py
+        python tests/check_accesos.py
+        python tests/check_usuarios.py
+        python tests/check_estado.py
+        python tests/check_servicio.py
+      displayName: 'Checks de seguridad y regresion'
+
+# -------------------------------------------------------------
+# 2. Imagen: build + push a Azure Container Registry
+# -------------------------------------------------------------
+- stage: Imagen
+  displayName: 'Imagen en ACR'
+  dependsOn: Checks
+  condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['DESPLEGAR_AZURE'], 'true'))
+  jobs:
+  - job: BuildPush
+    displayName: 'az acr build'
+    variables:
+      - group: kgb-produccion
+    steps:
+    - task: AzureCLI@2
+      displayName: 'Construir y publicar la imagen'
+      inputs:
+        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -euo pipefail
+          az acr build \
+            --registry "$(ACR_NAME)" \
+            --image "$(nombreImagen):$(Build.BuildId)" \
+            --file Dockerfile .
+
+# -------------------------------------------------------------
+# 3. Despliegue: Container Apps (crea en la primera corrida, actualiza la imagen
+#    en las siguientes; las variables de entorno y secretos quedan fijados en
+#    la creacion). En Container Apps el puerto 8501 va por ingress y 8502 queda
+#    interno: en la nube la alarma sale por ALERT_WEBHOOK_URL y por las metricas
+#    de reinicio; el endpoint /estado es el monitor de la caja on-prem (NSSM).
+# -------------------------------------------------------------
+- stage: Despliegue
+  displayName: 'Container Apps'
+  dependsOn: Imagen
+  condition: succeeded()
+  jobs:
+  - job: Actualizar
+    displayName: 'Crear o actualizar la app'
+    variables:
+      - group: kgb-produccion
+    steps:
+    - task: AzureCLI@2
+      displayName: 'az containerapp create/update'
+      inputs:
+        azureSubscription: '$(AZURE_SERVICE_CONNECTION)'
+        scriptType: bash
+        scriptLocation: inlineScript
+        inlineScript: |
+          set -euo pipefail
+          IMAGEN="$(ACR_NAME).azurecr.io/$(nombreImagen):$(Build.BuildId)"
+
+          if az containerapp show --name "$(CONTAINERAPP_NAME)" --resource-group "$(RESOURCE_GROUP)" >/dev/null 2>&1; then
+            echo "Actualizando la revision de $(CONTAINERAPP_NAME)"
+            az containerapp update \
+              --name "$(CONTAINERAPP_NAME)" \
+              --resource-group "$(RESOURCE_GROUP)" \
+              --image "$IMAGEN"
+          else
+            echo "Creando $(CONTAINERAPP_NAME)"
+            az containerapp create \
+              --name "$(CONTAINERAPP_NAME)" \
+              --resource-group "$(RESOURCE_GROUP)" \
+              --image "$IMAGEN" \
+              --ingress external --target-port 8501 --transport auto \
+              --registry-server "$(ACR_NAME).azurecr.io" \
+              --registry-username "$(ACR_USER)" \
+              --registry-password "$(ACR_PASSWORD)" \
+              --min-replicas 1 --max-replicas 3 --cpu 1 --memory 2Gi \
+              --env-vars \
+                PRODUCCION=1 \
+                ALERT_PORT=8502 \
+                DB_HOST="$(DB_HOST)" \
+                DB_PORT="$(DB_PORT)" \
+                DB_NAME="$(DB_NAME)" \
+                DB_USER="$(DB_USER)" \
+                DB_PASSWORD=secretref:db-password \
+                VAULT_MASTER_KEY=secretref:vault-master-key \
+                ADMIN_PASSWORD=secretref:admin-password \
+                OPERADOR_PASSWORD=secretref:operador-password \
+                AUDITOR_PASSWORD=secretref:auditor-password \
+                GEMINI_API_KEY=secretref:gemini-api-key \
+                ALERT_WEBHOOK_URL=secretref:alert-webhook \
+              --secrets \
+                db-password="$(POSTGRES_PASSWORD)" \
+                vault-master-key="$(VAULT_MASTER_KEY)" \
+                admin-password="$(ADMIN_PASSWORD)" \
+                operador-password="$(OPERADOR_PASSWORD)" \
+                auditor-password="$(AUDITOR_PASSWORD)" \
+                gemini-api-key="$(GEMINI_API_KEY)" \
+                alert-webhook="$(ALERT_WEBHOOK_URL)"
+          fi
